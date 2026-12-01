@@ -955,7 +955,7 @@ function creditsLine(credits: Credits | null): string | null {
     return 'Community credits are used up for today, so picks come from Quiet Table’s places until tomorrow.';
   }
   if (credits.remaining == null) return null;
-  return `${Math.max(0, Math.round(credits.remaining * 100))}% of community credits remaining today`;
+  return `${Math.max(0, Math.round(credits.remaining * 100))}% of community credits remaining today. Quiet Table is a work in progress and AI results can be inaccurate.`;
 }
 
 async function callAgent(

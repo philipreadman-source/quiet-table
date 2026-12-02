@@ -130,13 +130,13 @@ export const CUISINE_OPTIONS: {id: CuisineId; label: string}[] = [
   {id: 'southeast-asian', label: 'Southeast Asian'},
   {id: 'indian', label: 'Indian'},
   {id: 'indonesian', label: 'Indonesian'},
-  {id: 'modern-european', label: 'Modern European'},
+  {id: 'modern-european', label: 'Modern'},
   {id: 'spanish-tapas', label: 'Spanish & tapas'},
   {id: 'seafood', label: 'Seafood'},
   {id: 'mexican', label: 'Mexican'},
   {id: 'middle-eastern', label: 'Middle Eastern'},
   {id: 'steak-grill', label: 'Steak & grill'},
-  {id: 'vegetarian-forward', label: 'Vegetarian-forward'},
+  {id: 'vegetarian-forward', label: 'Veggie'},
   {id: 'other', label: 'Other'},
 ];
 

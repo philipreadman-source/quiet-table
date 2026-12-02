@@ -11,6 +11,7 @@ import {
   type CatalogPlace,
   type PlaceKind,
 } from '@/lib/catalog';
+import {CUISINE_OPTIONS} from '@/lib/taste-profile';
 
 /** Lunch, dinner or late: Find asks which meal, not a time, as on iOS
  * (quiet-table-ios src/shared/taste.ts). The booking page shows free times. */
@@ -276,6 +277,44 @@ export function zoneCounts(intent: string, city: string): {total: number; byZone
   return {total: places.length, byZone};
 }
 
+/** "What type of place?": a cuisine id, or 'recent' for Recently opened. */
+export const RECENT_TYPE = 'recent';
+
+/** Whether a place is one of the types picked (none picked: every place is),
+ * as on iOS (quiet-table-ios src/lib/find-results.ts). */
+export function fitsTypes(place: CatalogPlace | undefined, types: string[] | undefined): boolean {
+  if (types == null || types.length === 0) return true;
+  if (place == null) return false;
+  return types.some((type) => (type === RECENT_TYPE ? isRecentlyOpened(place) : place.cuisines.includes(type)));
+}
+
+/** "What type of place?" for the city, kind of table and parts of town
+ * picked: how many places in all, how many recently opened, and each cuisine
+ * that has any, biggest first. "Other" isn't offered: those places come up
+ * under Anything. As iOS's TypePicker, without favourites. */
+export function typeCounts(
+  intent: string,
+  city: string,
+  zones: string[] = [],
+): {total: number; recent: number; cuisines: {id: string; label: string; count: number}[]} {
+  const catalog = catalogCity(city);
+  const places =
+    catalog != null
+      ? placesFor(catalog, intentKind(intent)).filter(
+          (place) => place.city === catalog && (zones.length === 0 || zones.includes(zoneOf(place) ?? '')),
+        )
+      : [];
+  const cuisines = CUISINE_OPTIONS.filter((option) => option.id !== 'other')
+    .map((option) => ({
+      id: option.id as string,
+      label: option.label,
+      count: places.filter((place) => place.cuisines.includes(option.id)).length,
+    }))
+    .filter((option) => option.count > 0)
+    .sort((a, b) => b.count - a.count);
+  return {total: places.length, recent: places.filter((place) => isRecentlyOpened(place)).length, cuisines};
+}
+
 /** Below this many places in the parts of town picked, their neighbours
  * follow them, as on iOS. */
 const ZONE_MIN_RESULTS = 5;
@@ -346,6 +385,9 @@ export type FindRanking = {
   scores?: Map<string, {score: number; reviews: number}>;
   /** Lunch, dinner or late: checked against the hours instead of the time. */
   meal?: Meal;
+  /** "What type of place?" picks (cuisine ids, 'recent'): they lead, the
+   * rest follow, as on iOS. */
+  types?: string[];
 };
 
 /** Places a showing pushes down, per point (src/lib/find-history.ts): enough
@@ -410,6 +452,7 @@ export function rankVenueOptions(
         venue,
         place,
         offBudget: isOffBudget(place, ranking),
+        picked: fitsTypes(place, ranking.types),
         unseen: !reviewed && !opened.has(venue.id),
         memory: memoryRank?.(venue.id) ?? 0,
         diet: dietaryRankScore(venue.dietary_tags, dietaryNeeds),
@@ -419,6 +462,7 @@ export function rankVenueOptions(
     .sort(
       (a, b) =>
         Number(a.offBudget) - Number(b.offBudget) ||
+        Number(b.picked) - Number(a.picked) ||
         b.memory - a.memory ||
         b.diet - a.diet ||
         a.order - b.order,

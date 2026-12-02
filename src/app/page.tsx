@@ -1,7 +1,8 @@
 'use client';
 
 import {nudgeForText, nudgesFor} from '@/lib/find-nudges';
-import {zoneCounts} from '@/lib/venue-options';
+import {RECENT_TYPE, typeCounts, zoneCounts} from '@/lib/venue-options';
+import {CUISINE_OPTIONS} from '@/lib/taste-profile';
 import {findHistory, markShown} from '@/lib/find-history';
 import {
   useEffect,
@@ -167,6 +168,15 @@ function intentSummaryLabel(intent: string | undefined): string | null {
   return intent.replace(/\.$/, '');
 }
 
+/** The types of place picked, by name: "Italian or Japanese". */
+function typeLabels(types: string[] | undefined): string | null {
+  if (types == null || types.length === 0) return null;
+  const labels = types.map((id) =>
+    id === RECENT_TYPE ? 'recently opened' : (CUISINE_OPTIONS.find((option) => option.id === id)?.label ?? id),
+  );
+  return labels.length === 1 ? labels[0]! : `${labels.slice(0, -1).join(', ')} or ${labels[labels.length - 1]}`;
+}
+
 function formatDraftSummary(draft: BookingDraft): string {
   const intent = intentSummaryLabel(draft.intent);
   const party = draft.partySize != null ? partySizeSummaryPhrase(draft.partySize) : null;
@@ -174,6 +184,7 @@ function formatDraftSummary(draft: BookingDraft): string {
     .filter((zone) => draft.zones?.includes(zone.id))
     .map((zone) => zone.label);
   const place = draft.location != null ? `in ${draft.location}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}` : null;
+  const types = typeLabels(draft.types);
   const when =
     draft.date != null && draft.meal != null
       ? `${formatDateForMessage(draft.date)}, ${draft.meal === 'late' ? 'late' : `for ${draft.meal}`}`
@@ -181,14 +192,14 @@ function formatDraftSummary(draft: BookingDraft): string {
         ? `${formatDateForMessage(draft.date)} around ${draft.time}`
         : null;
 
-  const lead = [intent, party, place].filter(Boolean).join(', ');
+  const lead = [intent, party, place, types].filter(Boolean).join(', ');
   if (lead.length === 0) return when != null ? `${when}.` : '';
   if (when == null) return `${lead}.`;
   return `${lead}. ${when}.`;
 }
 
 
-type WizardStage = 'intent' | 'size' | 'location' | 'area' | 'occasion' | 'spend' | 'date' | 'time';
+type WizardStage = 'intent' | 'size' | 'location' | 'area' | 'type' | 'occasion' | 'spend' | 'date' | 'time';
 
 // Composer teaser updates with the flow — typing is always a valid escape hatch.
 // Wizard steps are set; post-summary phases (dietary, etc.) can be re-specced later.
@@ -197,6 +208,7 @@ const STAGE_PLACEHOLDERS: Record<WizardStage, string> = {
   size: 'Or tell me how many...',
   location: 'Or specify a location...',
   area: 'Or name a part of town...',
+  type: 'Or say what you fancy...',
   occasion: 'Or describe the occasion...',
   spend: 'Or say what you want to spend...',
   date: 'Or tell me when...',
@@ -235,12 +247,21 @@ function resolveComposerPlaceholder(args: {
   return STAGE_PLACEHOLDERS[args.stage];
 }
 
-function wizardStageOrder(sizeStepSkipped: boolean, dateNightStepsIncluded: boolean): WizardStage[] {
+/** Cards "What type of place?" shows before More types, as on iOS. */
+const TYPE_CARDS = 6;
+
+function wizardStageOrder(
+  sizeStepSkipped: boolean,
+  dateNightStepsIncluded: boolean,
+  typeStepIncluded: boolean,
+): WizardStage[] {
+  // "What type of place?" for Casual and Date night, after the parts of town.
+  const area: WizardStage[] = typeStepIncluded ? ['area', 'type'] : ['area'];
   if (sizeStepSkipped && dateNightStepsIncluded) {
-    return ['intent', 'location', 'area', 'occasion', 'spend', 'date', 'time'];
+    return ['intent', 'location', ...area, 'occasion', 'spend', 'date', 'time'];
   }
-  if (sizeStepSkipped) return ['intent', 'location', 'area', 'date', 'time'];
-  return ['intent', 'size', 'location', 'area', 'date', 'time'];
+  if (sizeStepSkipped) return ['intent', 'location', ...area, 'date', 'time'];
+  return ['intent', 'size', 'location', ...area, 'date', 'time'];
 }
 
 function stageAfterIntentSelection(fixedPartySize: string | undefined): WizardStage {
@@ -252,8 +273,9 @@ function visibleWizardStages(
   wizardComplete: boolean,
   sizeStepSkipped: boolean,
   dateNightStepsIncluded: boolean,
+  typeStepIncluded: boolean,
 ): WizardStage[] {
-  const order = wizardStageOrder(sizeStepSkipped, dateNightStepsIncluded);
+  const order = wizardStageOrder(sizeStepSkipped, dateNightStepsIncluded, typeStepIncluded);
   if (wizardComplete) return order;
   const idx = order.indexOf(stage);
   return order.slice(0, Math.max(0, idx + 1));
@@ -267,6 +289,8 @@ type BookingDraft = {
   location?: string;
   /** Parts of the city picked (zones.ts ids, as on iOS); none means all of it. */
   zones?: string[];
+  /** "What type of place?" picks: cuisine ids, or 'recent'. None means anything. */
+  types?: string[];
   /** Lunch or dinner: which times the time step offers. Dinner when unset. */
   meal?: Meal;
   date?: string;
@@ -1019,6 +1043,8 @@ export default function Home() {
    * button otherwise stays up after the long list it was tracking is gone. */
   const [chatRound, setChatRound] = useState(0);
   const wizardComplete = messages.some((m) => m.kind === 'summary');
+  // Casual and Date night ask what type of place; Michelin doesn't.
+  const typeStepIncluded = bookingDraft.intent != null && !/michelin/i.test(bookingDraft.intent);
   const visibleStages = useMemo(
     () =>
       visibleWizardStages(
@@ -1026,8 +1052,9 @@ export default function Home() {
         wizardComplete,
         sizeStepSkipped,
         dateNightStepsIncluded,
+        typeStepIncluded,
       ),
-    [stage, wizardComplete, sizeStepSkipped, dateNightStepsIncluded],
+    [stage, wizardComplete, sizeStepSkipped, dateNightStepsIncluded, typeStepIncluded],
   );
   const summaryIndex = messages.findIndex((m) => m.kind === 'summary');
   const messagesBeforeSummary = summaryIndex >= 0 ? messages.slice(0, summaryIndex) : messages;
@@ -1097,12 +1124,20 @@ export default function Home() {
   // After the city: its parts of town for Find's cities, else straight on.
   function stageAfterCity(location: string | undefined): WizardStage {
     if (zonesOf(location ?? '').length > 0) return 'area';
+    return stageAfterArea();
+  }
+
+  // After the parts of town: what type of place (Casual, Date night), else on.
+  function stageAfterArea(): WizardStage {
+    if (typeStepIncluded) return 'type';
     return dateNightStepsIncluded ? 'occasion' : 'date';
   }
 
   // Location step: Amsterdam or London. A new city clears the parts of town.
   const pickCity = (city: CatalogCity) => {
-    setBookingDraft((prev) => ({...prev, location: city, zones: prev.location === city ? prev.zones : []}));
+    setBookingDraft((prev) =>
+      prev.location === city ? {...prev, location: city} : {...prev, location: city, zones: [], types: []},
+    );
     setStage('area');
   };
 
@@ -1113,7 +1148,19 @@ export default function Home() {
       const zones = prev.zones ?? [];
       return {...prev, zones: zones.includes(zone) ? zones.filter((id) => id !== zone) : [...zones, zone]};
     });
-  const finishArea = () => setStage(dateNightStepsIncluded ? 'occasion' : 'date');
+  const finishArea = () => setStage(stageAfterArea());
+
+  // Type step: tick types of place (none = anything), then carry on.
+  const toggleType = (type: string | null) =>
+    setBookingDraft((prev) => {
+      if (type == null) return {...prev, types: []};
+      const types = prev.types ?? [];
+      return {...prev, types: types.includes(type) ? types.filter((id) => id !== type) : [...types, type]};
+    });
+  const finishType = () => setStage(dateNightStepsIncluded ? 'occasion' : 'date');
+  // Six cards to start (Anything, Recently opened, then cuisines), plus any
+  // ticked further down; More types opens the rest, as on iOS.
+  const [allTypesShown, setAllTypesShown] = useState(false);
 
   // Already somewhere Find covers: that city comes ticked.
   useEffect(() => {
@@ -1145,6 +1192,7 @@ export default function Home() {
     setPostSummaryThread([]);
     if (typedDraft == null) setWizardComposerThread([]);
     setIntentAcknowledgement(card.acknowledgement);
+    setAllTypesShown(false);
     if (card.fixedPartySize != null) {
       setBookingDraft({...base, partySize: card.fixedPartySize});
       setSizeStepSkipped(true);
@@ -1266,6 +1314,7 @@ export default function Home() {
     setSizeStepSkipped(false);
     setActivePartySizes(DEFAULT_PARTY_SIZES);
     setStage('intent');
+    setAllTypesShown(false);
     setBookingDraft((prev) => ({
       ...INITIAL_BOOKING_DRAFT,
       location: prev.location,
@@ -1586,6 +1635,62 @@ export default function Home() {
                               {stage === 'area' && (
                                 <HStack hAlign="start">
                                   <Button label="Next" variant="primary" size="sm" onClick={finishArea} />
+                                </HStack>
+                              )}
+                            </VStack>
+                          </ChatMessageBubble>
+                        </ChatMessage>
+                      );
+                    })()}
+
+                    {visibleStages.includes('type') && bookingDraft.location != null && (() => {
+                      const counts = typeCounts(bookingDraft.intent ?? '', bookingDraft.location, bookingDraft.zones ?? []);
+                      const picked = bookingDraft.types ?? [];
+                      const room = TYPE_CARDS - 1 - (counts.recent > 0 ? 1 : 0);
+                      const shown = allTypesShown
+                        ? counts.cuisines
+                        : counts.cuisines.filter((option, index) => index < room || picked.includes(option.id));
+                      const hidden = counts.cuisines.length - shown.length;
+                      const options = [
+                        {id: null, label: 'Anything', count: counts.total},
+                        ...(counts.recent > 0 ? [{id: RECENT_TYPE, label: 'Recently opened', count: counts.recent}] : []),
+                        ...shown,
+                      ];
+                      return (
+                        <ChatMessage sender="assistant" avatar={QUIET_TABLE_AVATAR}>
+                          <ChatMessageBubble variant="ghost" className="wizard-block--wide" style={wizardBubblePadding}>
+                            <VStack gap={3}>
+                              <Text>What type of place? Tick as many as you like.</Text>
+                              <HStack gap={2} wrap="wrap" className="area-cards">
+                                {options.map((option) => (
+                                  <SelectableCard
+                                    key={option.id ?? 'anything'}
+                                    label={option.label}
+                                    style={{padding: 'var(--spacing-3)'}}
+                                    isSelected={option.id == null ? picked.length === 0 : picked.includes(option.id)}
+                                    onChange={() => toggleType(option.id)}>
+                                    <VStack gap={0}>
+                                      <Text type="label" weight="semibold">
+                                        {option.label}
+                                      </Text>
+                                      <Text type="supporting" color="secondary" style={{whiteSpace: 'nowrap'}}>
+                                        {option.count === 1 ? '1 place' : `${option.count} places`}
+                                      </Text>
+                                    </VStack>
+                                  </SelectableCard>
+                                ))}
+                              </HStack>
+                              {stage === 'type' && (
+                                <HStack gap={2} hAlign="start">
+                                  <Button label="Next" variant="primary" size="sm" onClick={finishType} />
+                                  {hidden > 0 && (
+                                    <Button
+                                      label={`More types (${hidden})`}
+                                      variant="secondary"
+                                      size="sm"
+                                      onClick={() => setAllTypesShown(true)}
+                                    />
+                                  )}
                                 </HStack>
                               )}
                             </VStack>

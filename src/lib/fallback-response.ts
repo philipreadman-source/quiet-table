@@ -32,7 +32,7 @@ import {
   effectiveCommunityCompanionIds,
   memberSocialProofForVenue,
 } from '@/lib/member-taste-discovery';
-import type {TasteProfile} from '@/lib/taste-profile';
+import {CUISINE_OPTIONS, type TasteProfile} from '@/lib/taste-profile';
 import {parseLocationFromMessage} from '@/lib/parse-location';
 import {cityLabel, cityPicksPage, hasCatalogFor} from '@/lib/city-picks';
 
@@ -59,6 +59,8 @@ type BookingDraft = {
   searchQuery?: string;
   /** Date night's budget: 'moderate', 'upscale' (or the old 'splurge'). */
   spend?: string;
+  /** "What type of place?" picks: cuisine ids, or 'recent'. */
+  types?: string[];
   /** What this browser has been shown and opened (src/lib/find-history.ts),
    * sent with Find's own steps only. */
   findHistory?: {seen?: Record<string, number>; opened?: string[]};
@@ -172,7 +174,7 @@ function fallbackIntentLabel(intent: string): string {
 }
 
 /** The first list's opening, as the agent words it: "London (Soho & Covent
- * Garden), for date night. Open at 7:30pm on Saturday." */
+ * Garden), for date night, Italian first. Open at 7:30pm on Saturday." */
 function openingLine(draft: BookingDraft): string {
   const city = catalogCity(draft.location) ?? draft.location ?? 'Amsterdam';
   const parts = zonesOf(city)
@@ -199,7 +201,13 @@ function openingLine(draft: BookingDraft): string {
       : draft.time != null
         ? `Open at ${draft.time}${on}.`
         : '';
-  return `${where}, for ${kind}. ${when}`.trim();
+  // Types picked lead, the rest follow: "Japanese first".
+  const types = (draft.types ?? []).map((id) =>
+    id === 'recent' ? 'recently opened' : (CUISINE_OPTIONS.find((option) => option.id === id)?.label ?? id),
+  );
+  const first =
+    types.length > 0 ? `, ${types.length === 1 ? types[0] : `${types.slice(0, -1).join(', ')} or ${types.at(-1)}`} first` : '';
+  return `${where}, for ${kind}${first}. ${when}`.trim();
 }
 
 function isLocationChangeMessage(message: string): boolean {
@@ -284,6 +292,7 @@ function buildVenueOptionsFallbackResponse(
       opened: draft.findHistory?.opened,
       scores: options?.scores,
       meal: draft.meal,
+      types: draft.types,
     },
   );
   const {options: pageOptions, hasMore, total} = paginateVenueOptions(ranked, page);

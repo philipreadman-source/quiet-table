@@ -10,7 +10,7 @@ import {
   summarizeUserMemoryForAgent,
 } from '@/lib/user-memory';
 import type {FriendFoodProfile} from '@/lib/friend-graph-mock';
-import type {TasteProfile} from '@/lib/taste-profile';
+import {CUISINE_OPTIONS, type TasteProfile} from '@/lib/taste-profile';
 import {buildFallbackResponse} from '@/lib/fallback-response';
 import {catalogAgentContextLine, findVenueOption, venueInCity} from '@/lib/venue-options';
 import {catalogPlace} from '@/lib/catalog';
@@ -124,6 +124,7 @@ THE BRIEF. The wizard already asked these. They are in the booking draft JSON. N
 - draft.spend, for date night: "moderate" is Keep it easy, about €40–70 a head. "upscale" (or "splurge") is Treat ourselves, €70+.
 - draft.partySize, draft.date and draft.meal: lunch is about 12 to 2, dinner about 6 to 9, late means the kitchen is still going at 10:30. The visitor picked a meal, not a time, so don't name a time.
 - draft.location is the city. draft.zones are the parts of town picked (their names are given below). None picked means the whole city.
+- draft.types are the types of place picked (cuisines, or Recently opened; names given below). Search for those first and lead with them. If there are fewer than three good fits, say so and add the closest others. None picked means anything.
 - draft.dietaryNeeds: vegetarian, vegan, pescatarian or mixed are hard limits. Drop any place built around food the party can't eat.
 - A typed message can change one of these. Take the change, say it in a few words, carry on.
 
@@ -145,7 +146,7 @@ VOICE. Like a friend who knows the city: plain, spoken, short.
 - When there's nothing, say sorry once, then what you can do. UK English.
 - Ground every claim in this turn's tool results. Never invent places, hours, prices or reviews.
 
-THE FIRST LIST after the wizard: open with where and what, then one line on the picks, nothing else. "<City> (<parts of town>), for <kind of night>. <One sentence on the fit>." e.g. "Amsterdam (Oost), for date night. Three upscale fits for Saturday dinner." Leave the brackets out when no parts were picked. Say lunch or late when draft.meal says so. Empty spoken text is fine on "show more".
+THE FIRST LIST after the wizard: open with where and what, then one line on the picks, nothing else. "<City> (<parts of town>), for <kind of night>. <One sentence on the fit>." e.g. "Amsterdam (Oost), for date night. Three upscale fits for Saturday dinner." Leave the brackets out when no parts were picked. With draft.types, add them after the kind of night: "for date night, Japanese first." Say lunch or late when draft.meal says so. Empty spoken text is fine on "show more".
 
 MICHELIN MODE: when draft.intent is a Michelin table, search with vibe "michelin star". The catalog's places carry their distinction in the subtitle ("1 Star", "Bib Gourmand"), from the Michelin Guide. Send those as catalog cards (id and title). Use one web_search only if the visitor asks for something the catalog lacks, and then only propose places found on guide.michelin.com, with michelin_guide_url and michelin_distinction. Never claim a distinction the catalog or the Guide doesn't show.
 
@@ -264,6 +265,8 @@ type BookingDraft = {
   location?: string;
   /** Parts of the city picked in the wizard (zones.ts ids); none means all of it. */
   zones?: string[];
+  /** "What type of place?" picks: cuisine ids, or 'recent'. None means anything. */
+  types?: string[];
   /** Lunch or dinner. */
   meal?: 'lunch' | 'dinner' | 'late';
   date?: string;
@@ -336,6 +339,14 @@ function zoneContextLine(draft: BookingDraft | undefined): string | null {
   return labels.length > 0 ? `Parts of town picked (draft.zones): ${labels.join(', ')}.` : null;
 }
 
+/** The types of place picked, by name, for the opening line. */
+function typeContextLine(draft: BookingDraft | undefined): string | null {
+  const labels = (draft?.types ?? []).map((id) =>
+    id === 'recent' ? 'Recently opened' : (CUISINE_OPTIONS.find((option) => option.id === id)?.label ?? id),
+  );
+  return labels.length > 0 ? `Types of place picked (draft.types): ${labels.join(', ')}.` : null;
+}
+
 export async function POST(request: Request) {
   const {history, message, location, draft, tasteProfile, device, catalogOnly} = (await request.json()) as {
     history: ChatTurn[];
@@ -391,6 +402,7 @@ export async function POST(request: Request) {
     draft != null ? `Current booking draft JSON: ${JSON.stringify(draft)}.` : null,
     `User dining memory JSON: ${JSON.stringify(summarizeUserMemoryForAgent(memory))}.`,
     zoneContextLine(draft),
+    typeContextLine(draft),
     catalogAgentContextLine(),
   ].filter(Boolean);
 

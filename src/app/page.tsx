@@ -1501,8 +1501,7 @@ export default function Home() {
                                   width={56}
                                   style={{padding: 'var(--spacing-3)'}}
                                   isSelected={bookingDraft.partySize === size}
-                                  onChange={(isSelected) => {
-                                    if (!isSelected) return;
+                                  onChange={() => {
                                     setBookingDraft((prev) => applyPartySizeSelection(prev, size));
                                     setStage('location');
                                   }}>
@@ -1533,9 +1532,10 @@ export default function Home() {
                                   label={city}
                                   style={{padding: 'var(--spacing-4)'}}
                                   isSelected={bookingDraft.location === city}
-                                  onChange={(isSelected) => {
-                                    if (isSelected) pickCity(city);
-                                  }}>
+                                  // Always moves on, even if already ticked: changing the
+                                  // kind of night keeps the city, and tapping it again
+                                  // used to do nothing.
+                                  onChange={() => pickCity(city)}>
                                   <VStack gap={0}>
                                     <Text type="label" weight="semibold">
                                       {city}

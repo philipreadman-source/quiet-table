@@ -86,6 +86,10 @@ const CUISINE_KEYWORDS: {id: CuisineId; pattern: RegExp}[] = [
   {id: 'middle-eastern', pattern: /\bmiddle eastern|israeli|mezze|lebanese|mezze\b/i},
   {id: 'steak-grill', pattern: /\bsteak|grill|ribs|bbq\b/i},
   {id: 'vegetarian-forward', pattern: /\bvegetarian|vegan|salad|plant\b/i},
+  {id: 'greek', pattern: /\b(?:greek|taverna|souvlaki|cypriot)\b/i},
+  {id: 'latin-american', pattern: /\b(?:latin american|peruvian|ceviche|argentin\w*|empanadas?|arepas?|cuban)\b/i},
+  {id: 'african', pattern: /\b(?:african|ethiopian|eritrean|nigerian|injera|jollof)\b/i},
+  {id: 'british', pattern: /\b(?:british|gastropub|sunday roast|pie and mash)\b/i},
 ];
 
 export function isAmsterdamCatalogArea(area: string): boolean {

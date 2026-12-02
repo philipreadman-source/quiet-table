@@ -99,6 +99,10 @@ const CUISINE_LABELS: Record<string, string> = {
   'middle-eastern': 'Middle Eastern',
   'steak-grill': 'Steak & grill',
   'vegetarian-forward': 'Vegetarian-forward',
+  greek: 'Greek',
+  'latin-american': 'Latin American',
+  african: 'African',
+  british: 'British',
 };
 
 /** The first cuisine as a label; "Other" isn't shown. */

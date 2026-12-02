@@ -22,6 +22,10 @@ export type CuisineId =
   | 'indian'
   | 'indonesian'
   | 'spanish-tapas'
+  | 'greek'
+  | 'latin-american'
+  | 'african'
+  | 'british'
   | 'other';
 
 export type OnboardingStepId =
@@ -137,6 +141,10 @@ export const CUISINE_OPTIONS: {id: CuisineId; label: string}[] = [
   {id: 'middle-eastern', label: 'Middle Eastern'},
   {id: 'steak-grill', label: 'Steak & grill'},
   {id: 'vegetarian-forward', label: 'Veggie'},
+  {id: 'greek', label: 'Greek'},
+  {id: 'latin-american', label: 'Latin American'},
+  {id: 'african', label: 'African'},
+  {id: 'british', label: 'British'},
   {id: 'other', label: 'Other'},
 ];
 

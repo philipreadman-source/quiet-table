@@ -127,6 +127,27 @@ Named moments where the agent does real work beyond tapping through the wizard โ
 
 **Status:** CTA shipped on cards; exact URL path works; overview path is fallback-synthesized today, live scan when agent mode is on. See `rules.md` ยง View menu.
 
+## Type of place step (planned, 2026-12-02)
+
+The web doesn't ask what kind of food yet. iOS does, in "What type of place?". The web gets the same step, for Casual and Date night only, straight after parts of town. Michelin skips it.
+
+### How it works
+
+- Small Astryx `SelectableCard`s, as on parts of town: "Anything" first and ticked, then "Recently opened" while there are any, then cuisines. Each card shows how many places it has. Six to start, then a "More types" button opens the rest in place. Tick as many as you like.
+- Same rules as iOS's `TypePicker` (`quiet-table-ios/src/app/find/index.tsx`), minus favourites: there are no profiles on the web.
+
+### What makes it smart without profiles
+
+- **The counts follow the picks.** They only count the city, parts of town and kind of night chosen, so "popular" means popular for a date night in De Pijp, not across the city.
+- **Cuisines with no places are hidden.** You can never tick your way to nothing (unlike North, 0 places, on the Michelin parts of town).
+- **It changes per search.** The top six differ by city and kind of night. Amsterdam date night leads with Modern European, French, Italian and Japanese. London casual has Indian and Middle Eastern up there.
+- **It's a lean, not a hard limit.** Ticked cuisines rank first, and the rest only top up if there are fewer than three matches. Korean has 2 date night places in all of Amsterdam. The AI gets the cuisine as part of the brief, so "any more?" stays on topic.
+
+### Decided
+
+- "Other" isn't offered: those places come up under Anything. 152 places are tagged Other (90 London, 61 Amsterdam), so they're being reviewed to find the right cuisine or a missing one.
+- Shorter labels: "Modern European" becomes "Modern", "Vegetarian-forward" becomes "Veggie". The list is shared with iOS, so the labels change there too.
+
 ## UX Decisions
 
 - Use local fallback venue data until explicitly told to re-enable live AI calls.

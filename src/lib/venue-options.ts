@@ -283,9 +283,19 @@ export const RECENT_TYPE = 'recent';
 /** Whether a place is one of the types picked (none picked: every place is),
  * as on iOS (quiet-table-ios src/lib/find-results.ts). */
 export function fitsTypes(place: CatalogPlace | undefined, types: string[] | undefined): boolean {
-  if (types == null || types.length === 0) return true;
-  if (place == null) return false;
-  return types.some((type) => (type === RECENT_TYPE ? isRecentlyOpened(place) : place.cuisines.includes(type)));
+  return typeMatch(place, types) > 0;
+}
+
+/** How well a place fits the types picked, as on iOS. A place's first cuisine
+ * is what it mainly is, and any after it are a touch of something, so a picked
+ * cuisine that comes first counts more: 2, it's mainly that (or recently
+ * opened, when that's picked); 1, a touch of it; 0, neither. Nothing picked: 2. */
+export function typeMatch(place: CatalogPlace | undefined, types: string[] | undefined): 0 | 1 | 2 {
+  if (types == null || types.length === 0) return 2;
+  if (place == null) return 0;
+  if (types.some((type) => (type === RECENT_TYPE ? isRecentlyOpened(place) : place.cuisines[0] === type))) return 2;
+  if (types.some((type) => type !== RECENT_TYPE && place.cuisines.includes(type))) return 1;
+  return 0;
 }
 
 /** "What type of place?" for the city, kind of table and parts of town
@@ -452,7 +462,8 @@ export function rankVenueOptions(
         venue,
         place,
         offBudget: isOffBudget(place, ranking),
-        picked: fitsTypes(place, ranking.types),
+        // Mainly a type picked, then a touch of one, then the rest.
+        picked: typeMatch(place, ranking.types),
         unseen: !reviewed && !opened.has(venue.id),
         memory: memoryRank?.(venue.id) ?? 0,
         diet: dietaryRankScore(venue.dietary_tags, dietaryNeeds),
@@ -462,7 +473,7 @@ export function rankVenueOptions(
     .sort(
       (a, b) =>
         Number(a.offBudget) - Number(b.offBudget) ||
-        Number(b.picked) - Number(a.picked) ||
+        b.picked - a.picked ||
         b.memory - a.memory ||
         b.diet - a.diet ||
         a.order - b.order,

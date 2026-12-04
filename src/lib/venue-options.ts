@@ -109,13 +109,16 @@ function minutesFromClock(value: string): number | null {
   return hours * 60 + Number(match[2]);
 }
 
-/** Open at that date and time? True when we don't know (no hours, no date). */
 /** Open for this meal that day: a range overlapping the meal's window, or a
- * late opening from the night before running into it. True when the hours
- * aren't known. */
+ * late opening from the night before running into it. True with no date.
+ * With no hours, a catalog place counts for dinner only, as many of those
+ * turned out not to do lunch or a late kitchen (spike, 4 Dec 2026); any
+ * other place counts for every meal, as we know nothing about it. Same rule
+ * as the iOS app (find-results.ts). */
 export function isVenueOpenForMeal(venue: VenueOptionCard, dateIso: string | undefined, meal: Meal): boolean {
   const hours = venue.opening_hours;
-  if (hours == null || dateIso == null) return true;
+  if (dateIso == null) return true;
+  if (hours == null) return !venue.id.startsWith('catalog:') || meal === 'dinner';
   const date = new Date(`${dateIso}T12:00:00`);
   if (Number.isNaN(date.getTime())) return true;
   const day = date.getDay() as keyof OpeningHours;

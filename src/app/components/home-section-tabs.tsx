@@ -52,8 +52,9 @@ export function HomeHeader({
         <VStack gap={3} className={styles.about}>
           {/* Placeholder copy: Philip to rewrite. */}
           <Text>
-            Quiet Table finds you a good table in Amsterdam or London. Say what kind of night it is, who&apos;s coming
-            and when, and it picks from places chosen by hand, not a list of every restaurant in town.
+            Quiet Table finds you great restaurants in Amsterdam or London. Say what kind of vibe it is, who&apos;s
+            coming and when, and Quiet Table will find you the best places with your tastes and recommendations
+            considered.
           </Text>
           <Text>
             The scores come from people using the Quiet Table iPhone app, where friends share where they&apos;ve eaten

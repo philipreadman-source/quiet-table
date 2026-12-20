@@ -3,7 +3,7 @@
 import {nudgeForText, nudgesFor} from '@/lib/find-nudges';
 import {RECENT_TYPE, typeCounts, zoneCounts} from '@/lib/venue-options';
 import {CUISINE_OPTIONS} from '@/lib/taste-profile';
-import {findHistory, markShown} from '@/lib/find-history';
+import {findHistory, markShown, type FindHistory} from '@/lib/find-history';
 import {
   useEffect,
   useMemo,
@@ -985,6 +985,17 @@ function creditsLine(credits: Credits | null): string | null {
   return `${Math.max(1, Math.round(credits.remaining * 100))}% of community credits remaining today. ${note}`;
 }
 
+/** The shown/opened history a list was ranked with. Show more reuses it: the
+ * first page marks its places as shown, and ranking again with that would
+ * move them down onto the next page, as repeats. iOS ranks once per search too. */
+let listHistory: FindHistory | null = null;
+
+function historyForFindStep(message: string, draft: BookingDraft): FindHistory {
+  const showMore = /\bshow more\b/i.test(message) && (draft.venueResultsPage ?? 0) > 0;
+  if (!showMore || listHistory == null) listHistory = findHistory();
+  return listHistory;
+}
+
 async function callAgent(
   history: ChatTurn[],
   message: string,
@@ -1001,7 +1012,7 @@ async function callAgent(
       location,
       // Find's own steps carry what this browser has been shown and opened,
       // so the ranking can vary and keep a slot for unseen places.
-      draft: catalogOnly ? {...draft, findHistory: findHistory()} : draft,
+      draft: catalogOnly ? {...draft, findHistory: historyForFindStep(message, draft)} : draft,
       tasteProfile: null,
       device: deviceId(),
       catalogOnly,
